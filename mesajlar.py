@@ -52,6 +52,16 @@ YENI_SHORTS = (
     "▶️ {link}"
 )
 
+# Substack'te yeni bülten yayınlandığında ({ozet} = bültenin alt başlığı, boş olabilir)
+YENI_BULTEN = (
+    "📰 <b>Yeni bülten yayında!</b>\n"
+    "\n"
+    "<b>{baslik}</b>\n"
+    "{ozet}\n"
+    "\n"
+    "📖 Oku: {link}"
+)
+
 # Üyelere özel içeriklerde mesajın ilk satırının altına eklenir
 UYE_ETIKETI = "⭐ <i>Kanal üyelerine özel</i>"
 

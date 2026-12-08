@@ -207,6 +207,7 @@ Repo sayfası → **Settings** → sol menü **Secrets and variables** → **Act
 | Mesaj yazıları, emojiler            | `mesajlar.py` (açıklamalar içinde)                                     |
 | Shorts bildirilsin mi?              | `.github/workflows/youtube-bot.yml` → `SHORTS_BILDIRIMI: "evet"`       |
 | Planlı yayın mesajı gitsin mi?      | Aynı dosya → `PLANLI_YAYIN_BILDIRIMI: "hayir"`                         |
+| Substack bülten takibi              | Aynı dosya → `SUBSTACK_ADRESI` (boş bırakırsan kapanır)                |
 | Kontrol aralığı (GitHub)            | Aynı dosya → `cron: "*/5 * * * *"` (5 = dakika, 5'ten az olamaz)       |
 | Kontrol aralığı (bilgisayar/VPS)    | `.env` → `KONTROL_ARALIGI_DAKIKA`                                      |
 
@@ -243,6 +244,14 @@ ilk kurulum gibi davranır (eski videoları kaydeder, bildirim atmaz).
 
 ---
 
+### Substack bülteni
+
+Bot her çalıştığında `SUBSTACK_ADRESI` adresindeki bültenin RSS akışına da bakar. Yeni sayı
+çıkınca gruba **📰 Yeni bülten yayında!** mesajı (başlık, kısa özet, kapak resmi, link) gider.
+İlk okumada eski sayılar bildirim gönderilmeden `durum.json` içine kaydedilir. Bülten tarafında
+bir hata olursa YouTube bildirimleri etkilenmez. Mesajın görünüşünü bilgisayarında denemek için:
+`python bot.py --test-bulten` (test grubuna gönderir, `--kuru` ile hiç göndermez).
+
 ## Dosyalar
 
 | Dosya                              | Görevi                                             |
@@ -251,6 +260,7 @@ ilk kurulum gibi davranır (eski videoları kaydeder, bildirim atmaz).
 | `youtube.py`                       | RSS okuma, YouTube API, Shorts tespiti             |
 | `telegram_api.py`                  | Telegram'a gönderim, 429 ve hata yönetimi          |
 | `hafiza.py`                        | `durum.json`: neyin gönderildiğini hatırlar         |
+| `substack.py`                      | Substack bülten akışını okuma                      |
 | `mesajlar.py`                      | Mesaj şablonları (düzenlemesi kolay)               |
 | `ayarlar.py`                       | `.env` / Secrets okuma ve kontrol                  |
 | `.github/workflows/youtube-bot.yml`| GitHub Actions zamanlaması                         |
