@@ -20,7 +20,6 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import mesajlar
-import substack
 import telegram_api
 import youtube
 from ayarlar import AyarHatasi, Ayarlar, yukle
@@ -90,11 +89,10 @@ class Bildirici:
         self.ayar, self.kuru, self.test = ayar, kuru, test
 
     def gonder(self, sablon: str, item: dict) -> bool:
-        return self.gonder_metin(mesaj_olustur(sablon, item), youtube.kucuk_resim(item))
-
-    def gonder_metin(self, metin: str, resim: str | None) -> bool:
+        metin = mesaj_olustur(sablon, item)
         if self.test:
             metin = mesajlar.TEST_ON_EKI + metin
+        resim = youtube.kucuk_resim(item)
         if self.kuru:
             log.info("[KURU MOD, gönderilmedi]\n----\n%s\n(resim: %s)\n----", metin, resim)
             return True
@@ -441,68 +439,6 @@ def duzelt_modu(ayar: Ayarlar, video: str, mesaj: str, kuru: bool) -> int:
     return 1
 
 
-# ---------------------------------------------------------------- Substack bülteni
-
-def bulten_mesaji(b: dict) -> str:
-    return mesajlar.YENI_BULTEN.format(
-        baslik=html.escape(b["baslik"]),
-        ozet=html.escape(b["ozet"]),
-        link=b["link"],
-    ).replace("\n\n\n", "\n\n")  # özet boşsa fazla boş satır kalmasın
-
-
-def bulten_turu(ayar: Ayarlar, hafiza: Hafiza, kuru: bool) -> None:
-    """Substack'te yeni sayı var mı? İlk okumada eski sayılar sessizce kaydedilir."""
-    if not ayar.substack_adresi:
-        return
-    liste = substack.bultenler(ayar.substack_adresi)
-    kayitlar = hafiza.veri.get("bultenler")
-    if kayitlar is None:
-        hafiza.veri["bultenler"] = {
-            b["id"]: {"baslik": b["baslik"], "durum": "eski"} for b in liste
-        }
-        if not kuru:
-            hafiza.kaydet()
-        log.info("Substack ilk kez okundu: %d eski bülten bildirim gönderilmeden kaydedildi.", len(liste))
-        return
-
-    yeniler = [b for b in liste if b["id"] not in kayitlar]
-    if not yeniler:
-        return
-    bildirici = Bildirici(ayar, kuru)
-    for b in reversed(yeniler):  # eskiden yeniye
-        if bildirici.gonder_metin(bulten_mesaji(b), b["resim"]):
-            log.info("📰 Yeni bülten bildirildi: %s", b["baslik"])
-            kayitlar[b["id"]] = {"baslik": b["baslik"], "durum": "bildirildi"}
-            if not kuru:
-                hafiza.kaydet()
-        else:
-            log.warning("Bülten bildirimi gönderilemedi, tekrar denenecek: %s", b["baslik"])
-
-
-def bulten_test(ayar: Ayarlar, kuru: bool) -> int:
-    if not ayar.substack_adresi:
-        log.error("SUBSTACK_ADRESI ayarlı değil.")
-        return 1
-    son = substack.bultenler(ayar.substack_adresi)[0]
-    log.info("TEST: son bülten gönderiliyor: %s", son["baslik"])
-    if Bildirici(ayar, kuru, test=True).gonder_metin(bulten_mesaji(son), son["resim"]):
-        log.info("✅ Bülten test mesajı gönderildi.")
-        return 0
-    log.error("❌ Bülten test mesajı gönderilemedi.")
-    return 1
-
-
-def bulteni_guvenle_kontrol_et(ayar: Ayarlar, hafiza: Hafiza, kuru: bool) -> None:
-    """Bülten hatası YouTube tarafını hiç etkilemesin."""
-    try:
-        bulten_turu(ayar, hafiza, kuru)
-    except substack.SubstackHatasi as e:
-        log.warning("%s Bir sonraki çalıştırmada tekrar denenecek.", e)
-    except Exception:
-        log.exception("Bülten kontrolünde beklenmeyen hata (YouTube bildirimleri etkilenmez).")
-
-
 # ---------------------------------------------------------------- giriş noktası
 
 def main() -> int:
@@ -510,7 +446,6 @@ def main() -> int:
     p = argparse.ArgumentParser(description="YouTube -> Telegram bildirim botu")
     p.add_argument("--bir-kez", action="store_true", help="tek kontrol yap ve çık")
     p.add_argument("--test", action="store_true", help="son videoyu test olarak gönder")
-    p.add_argument("--test-bulten", action="store_true", help="son Substack bültenini test olarak gönder")
     p.add_argument("--kuru", action="store_true", help="Telegram'a gönderme, ekrana yaz")
     p.add_argument("--duzelt", nargs=2, metavar=("VIDEO", "MESAJ"),
                    help="gönderilmiş mesajı yeni şablonla düzelt (video linki + Telegram mesaj linki)")
@@ -531,13 +466,6 @@ def main() -> int:
             log.error("%s", e)
             return 1
 
-    if arg.test_bulten:
-        try:
-            return bulten_test(ayar, arg.kuru)
-        except substack.SubstackHatasi as e:
-            log.error("%s", e)
-            return 1
-
     if arg.test:
         try:
             return test_modu(ayar, arg.kuru)
@@ -546,20 +474,15 @@ def main() -> int:
             return 1
 
     if arg.bir_kez:
-        hafiza = Hafiza(ayar.durum_dosyasi)
-        kod = 0
         try:
-            bir_tur(ayar, hafiza, arg.kuru)
+            bir_tur(ayar, Hafiza(ayar.durum_dosyasi), arg.kuru)
         except youtube.YouTubeHatasi as e:
             # Geçici hata: GitHub'da kırmızı hata e-postası yağmasın, sonraki çalıştırma tekrar dener
             log.error("%s Bir sonraki çalıştırmada tekrar denenecek.", e)
         except Exception:
             log.exception("Beklenmeyen hata. Bir sonraki çalıştırmada tekrar denenecek.")
-            kod = 1
-            hafiza = Hafiza(ayar.durum_dosyasi)
-        if not hafiza.ilk_calisma:  # YouTube ilk kurulumu tamamlanmadan bülteni başlatma
-            bulteni_guvenle_kontrol_et(ayar, hafiza, arg.kuru)
-        return kod
+            return 1
+        return 0
 
     log.info("Bot başladı. Her %g dakikada bir kontrol edilecek. Durdurmak için Ctrl+C.",
              ayar.kontrol_araligi_dk)
@@ -573,8 +496,6 @@ def main() -> int:
             except Exception:
                 log.exception("Beklenmeyen hata, bot çalışmaya devam ediyor.")
                 hafiza = Hafiza(ayar.durum_dosyasi)  # hafızayı diskten temiz yükle
-            if not hafiza.ilk_calisma:
-                bulteni_guvenle_kontrol_et(ayar, hafiza, arg.kuru)
             time.sleep(ayar.kontrol_araligi_dk * 60)
     except KeyboardInterrupt:
         log.info("Bot durduruldu.")

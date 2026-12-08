@@ -35,7 +35,6 @@ class Ayarlar:
     planli_bildirim: bool
     shorts_bildirim: bool
     durum_dosyasi: Path
-    substack_adresi: str = ""  # boşsa bülten takibi kapalı
 
 
 def yukle(telegram_gerekli: bool = True) -> Ayarlar:
@@ -80,5 +79,4 @@ def yukle(telegram_gerekli: bool = True) -> Ayarlar:
         planli_bildirim=_evet_mi("PLANLI_YAYIN_BILDIRIMI", "evet"),
         shorts_bildirim=_evet_mi("SHORTS_BILDIRIMI", "hayir"),
         durum_dosyasi=durum,
-        substack_adresi=_oku("SUBSTACK_ADRESI"),
     )

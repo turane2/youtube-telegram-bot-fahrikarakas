@@ -63,7 +63,6 @@ jobs:
           # Gizli olmayan ayarlar burada:
           PLANLI_YAYIN_BILDIRIMI: "evet"
           SHORTS_BILDIRIMI: "hayir"
-          SUBSTACK_ADRESI: "https://fahrikarakas.substack.com"
 
       - name: Hafızayı (durum.json) kaydet
         if: ${{ !inputs.test && inputs.duzelt_video == '' && inputs.duzelt_mesaj == '' }}
